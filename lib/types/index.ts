@@ -86,6 +86,12 @@ export interface JuliusChatResponse {
   transacao?: TransacaoPendente
 }
 
+export interface VoiceTranscriptionResult {
+  text: string
+  language: 'pt' | 'en' | 'neutral'
+  low_confidence: boolean
+}
+
 export interface RecurringExpense {
   id: string
   user_id: string

@@ -16,6 +16,7 @@ export default function ChatPage() {
     isLoading,
     isClearing,
     sendMessage,
+    transcribeAudio,
     confirmTransaction,
     clearConversation,
     loadHistory,
@@ -145,7 +146,7 @@ export default function ChatPage() {
       </div>
 
       <div className="relative z-10">
-        <ChatInput onSend={sendMessage} disabled={isLoading} />
+        <ChatInput onSend={sendMessage} onTranscribe={transcribeAudio} disabled={isLoading} />
       </div>
 
       <ConfirmDialog
