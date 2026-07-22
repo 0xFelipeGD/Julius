@@ -5,14 +5,18 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { useAppStore } from '@/stores/appStore'
 import { useUserSettingsStore } from '@/stores/userSettingsStore'
-import { useCategories } from '@/hooks/useCategories'
 import { formatCurrency } from '@/lib/utils/currency'
 import {
   getCurrentMonthKeyInTimezone,
   getCurrentMonthStartISO,
   getNextMonthBoundaryISO,
 } from '@/lib/utils/timezone'
-import type { Category, ChatMessage, JuliusChatResponse, TransacaoPendente } from '@/lib/types'
+import type {
+  ChatMessage,
+  JuliusChatResponse,
+  TransacaoPendente,
+  VoiceTranscriptionResult,
+} from '@/lib/types'
 
 const LEGACY_PENDING_KEY = 'julius_pending_transaction'
 const PENDING_PREFIX = 'julius_pending_transaction:'
@@ -61,16 +65,6 @@ function parseChatDate(value: string): string {
   return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
 }
 
-function findCategory(categories: Category[], transacao: TransacaoPendente): Category {
-  return (
-    categories.find((category) => category.id === transacao.category_id) ??
-    categories.find((category) => category.name.toLowerCase() === transacao.category_name?.toLowerCase()) ??
-    categories.find((category) => category.legacy_tag === transacao.tag) ??
-    categories.find((category) => category.is_fallback) ??
-    categories[0]
-  )
-}
-
 function isSamePendingTransaction(a: TransacaoPendente | undefined, b: TransacaoPendente): boolean {
   if (!a) return false
 
@@ -85,7 +79,6 @@ function isSamePendingTransaction(a: TransacaoPendente | undefined, b: Transacao
 export function useJuliusChat() {
   const { chatMessages, chatHistoryKey, setChatMessages, setChatHistoryKey, addChatMessage } = useAppStore()
   const { timezone } = useUserSettingsStore()
-  const { categories } = useCategories()
   const [isLoading, setIsLoading] = useState(false)
   const [isClearing, setIsClearing] = useState(false)
   const supabase = createClient()
@@ -200,17 +193,13 @@ export function useJuliusChat() {
             content: message.content,
           })),
           timezone,
-          categories: categories.map((category) => ({
-            id: category.id,
-            name: category.name,
-            is_fallback: category.is_fallback,
-          })),
         }),
       })
 
       if (!res.ok) {
         console.error('[Julius] Edge Function error:', res.status)
-        throw new Error(`Julius returned ${res.status}`)
+        const errorPayload = await res.json().catch(() => null) as { error?: string } | null
+        throw new Error(errorPayload?.error ?? 'Julius could not analyse that expense. Try again.')
       }
 
       const data = (await res.json()) as JuliusChatResponse
@@ -247,7 +236,45 @@ export function useJuliusChat() {
     } finally {
       setIsLoading(false)
     }
-  }, [supabase, addChatMessage, timezone, categories])
+  }, [supabase, addChatMessage, timezone])
+
+  const transcribeAudio = useCallback(async (
+    audio: File,
+    durationMs: number,
+  ): Promise<VoiceTranscriptionResult> => {
+    let {
+      data: { session },
+    } = await supabase.auth.getSession()
+    if (!session) throw new Error('Session expired. Please log in again.')
+
+    const nowSeconds = Math.floor(Date.now() / 1000)
+    if (!session.expires_at || session.expires_at < nowSeconds + 60) {
+      const { data: refreshed } = await supabase.auth.refreshSession()
+      if (refreshed.session) session = refreshed.session
+    }
+
+    const form = new FormData()
+    form.append('audio', audio)
+    form.append('duration_ms', String(durationMs))
+
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    const response = await fetch(`${supabaseUrl}/functions/v1/julius-transcribe`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        apikey: supabaseAnonKey,
+      },
+      body: form,
+    })
+
+    const payload = await response.json().catch(() => null) as (VoiceTranscriptionResult & { error?: string }) | null
+    if (!response.ok || !payload?.text) {
+      throw new Error(payload?.error ?? 'Julius could not transcribe that recording. Try again.')
+    }
+
+    return payload
+  }, [supabase])
 
   const confirmTransaction = useCallback(async (transacao: TransacaoPendente): Promise<void> => {
     let {
@@ -273,8 +300,19 @@ export function useJuliusChat() {
       throw new Error('Julius refuses to record expenses more than 3 years in advance.')
     }
 
-    const category = findCategory(categories, transacao)
-    if (!category) throw new Error('No category available for this transaction.')
+    if (!transacao.category_id) {
+      throw new Error('This expense has no valid category. Send it to Julius again.')
+    }
+
+    const { data: category, error: categoryError } = await supabase
+      .from('user_categories')
+      .select('id, legacy_tag')
+      .eq('user_id', session.user.id)
+      .eq('id', transacao.category_id)
+      .maybeSingle()
+
+    if (categoryError) throw categoryError
+    if (!category) throw new Error('That category no longer exists. Send the expense to Julius again.')
 
     const { error } = await supabase.from('transacoes').insert({
       user_id: session.user.id,
@@ -319,7 +357,7 @@ export function useJuliusChat() {
         : message
     )
     useAppStore.getState().setChatMessages([...updated, confirmMsg])
-  }, [supabase, queryClient, categories, timezone])
+  }, [supabase, queryClient, timezone])
 
   const clearConversation = useCallback(async (): Promise<void> => {
     setIsClearing(true)
@@ -356,6 +394,7 @@ export function useJuliusChat() {
     isLoading,
     isClearing,
     sendMessage,
+    transcribeAudio,
     confirmTransaction,
     clearConversation,
     loadHistory,

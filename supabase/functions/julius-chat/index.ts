@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { buildPrompt } from './prompts.ts'
+import { buildPrompt, type PromptCategory } from './prompts.ts'
 import { normalizeExpenseAmountText } from './normalize.ts'
+import { buildResponseSchema, normalizeModelResponse } from './response.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -12,17 +13,23 @@ interface HistoryItem {
   content: string
 }
 
-interface PromptCategory {
-  id: string
-  name: string
-  is_fallback?: boolean
-}
-
 interface RequestBody {
   mensagem: string
   historico?: HistoryItem[]
   timezone?: string
-  categories?: PromptCategory[]
+}
+
+class RequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+  }
+}
+
+function jsonResponse(value: unknown, status = 200): Response {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  })
 }
 
 function getLocalParts(timezone: string): { date: string; time: string } {
@@ -44,13 +51,17 @@ function getLocalParts(timezone: string): { date: string; time: string } {
   }
 }
 
-async function loadUserCategories(req: Request, fallback: PromptCategory[]): Promise<PromptCategory[]> {
+async function loadUserCategories(req: Request): Promise<PromptCategory[]> {
   const authHeader = req.headers.get('Authorization')
-  if (!authHeader?.startsWith('Bearer ')) return fallback
+  if (!authHeader?.startsWith('Bearer ')) {
+    throw new RequestError('Session expired. Please log in again.', 401)
+  }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
   const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
-  if (!supabaseUrl || !supabaseAnonKey) return fallback
+  if (!supabaseUrl || !supabaseAnonKey) {
+    throw new RequestError('Julius is not configured correctly.', 500)
+  }
 
   const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     global: { headers: { Authorization: authHeader } },
@@ -61,21 +72,31 @@ async function loadUserCategories(req: Request, fallback: PromptCategory[]): Pro
     error: userError,
   } = await supabase.auth.getUser()
 
-  if (userError || !user) return fallback
+  if (userError || !user) {
+    throw new RequestError('Session expired. Please log in again.', 401)
+  }
 
   const { data, error } = await supabase
     .from('user_categories')
-    .select('id, name, is_fallback, sort_order')
+    .select('id, name, is_fallback, legacy_tag, sort_order')
     .eq('user_id', user.id)
     .order('sort_order', { ascending: true })
     .order('name', { ascending: true })
 
-  if (error || !data?.length) return fallback
+  if (error) {
+    console.error('Category query failed:', error)
+    throw new RequestError('Julius could not load your categories. Try again.', 503)
+  }
+
+  if (!data?.length) {
+    throw new RequestError('Create at least one category before adding an expense with Julius.', 409)
+  }
 
   return data.map((category) => ({
     id: String(category.id),
     name: String(category.name),
     is_fallback: Boolean(category.is_fallback),
+    legacy_tag: category.legacy_tag ? String(category.legacy_tag) : null,
   }))
 }
 
@@ -85,30 +106,25 @@ Deno.serve(async (req: Request) => {
   }
 
   if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-      status: 405,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
+    return jsonResponse({ error: 'Method not allowed' }, 405)
   }
 
   try {
     const body: RequestBody = await req.json()
-    const { mensagem, historico = [], timezone = 'Europe/Lisbon', categories = [] } = body
+    const { mensagem, historico = [], timezone = 'Europe/Lisbon' } = body
     const trimmedMessage = mensagem?.trim()
 
     if (!trimmedMessage) {
-      return new Response(JSON.stringify({
+      return jsonResponse({
         tipo: 'conversa',
         mensagem_julius: 'Tell me what you spent and I will prepare the transaction.',
-      }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
 
     const openaiKey = Deno.env.get('OPENAI_API_KEY')
     if (!openaiKey) throw new Error('OPENAI_API_KEY not configured')
 
-    const effectiveCategories = await loadUserCategories(req, categories)
+    const effectiveCategories = await loadUserCategories(req)
     const current = getLocalParts(timezone)
     const systemPrompt = `${buildPrompt(effectiveCategories)}\n\nCurrent local date and time: ${current.date} at ${current.time}.`
     const modelMessage = normalizeExpenseAmountText(trimmedMessage)
@@ -135,45 +151,42 @@ Deno.serve(async (req: Request) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-4o-mini',
+        model: 'gpt-5.4-mini',
         messages,
-        max_tokens: 450,
-        temperature: 0.65,
-        response_format: { type: 'json_object' },
+        reasoning_effort: 'low',
+        max_completion_tokens: 600,
+        response_format: {
+          type: 'json_schema',
+          json_schema: {
+            name: 'julius_expense_response',
+            strict: true,
+            schema: buildResponseSchema(effectiveCategories),
+          },
+        },
       }),
     })
 
     if (!openaiRes.ok) {
       const errorBody = await openaiRes.text()
       console.error('OpenAI error:', errorBody)
-      throw new Error('OpenAI request failed')
+      throw new RequestError('Julius could not analyse that expense. Try again.', 502)
     }
 
     const openaiData = await openaiRes.json()
     const rawContent = openaiData.choices?.[0]?.message?.content ?? '{}'
 
-    let parsed: Record<string, unknown>
+    let parsed: unknown
     try {
       parsed = JSON.parse(rawContent)
     } catch {
-      parsed = { tipo: 'conversa', mensagem_julius: rawContent }
+      parsed = { tipo: 'conversa', mensagem_julius: rawContent, transacao: null }
     }
 
-    if (!parsed.mensagem_julius) {
-      parsed.mensagem_julius = 'Julius could not read that cleanly. Try again.'
-    }
-
-    return new Response(JSON.stringify(parsed), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
+    return jsonResponse(normalizeModelResponse(parsed, effectiveCategories))
   } catch (err) {
     console.error('julius-chat error:', err)
-    return new Response(JSON.stringify({
-      tipo: 'conversa',
-      mensagem_julius: 'Julius had a technical issue. Try again.',
-    }), {
-      status: 200,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
+    const status = err instanceof RequestError ? err.status : 500
+    const message = err instanceof Error ? err.message : 'Julius had a technical issue. Try again.'
+    return jsonResponse({ error: message }, status)
   }
 })
