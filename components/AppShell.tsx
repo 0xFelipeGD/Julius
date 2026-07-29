@@ -6,7 +6,6 @@ import { useEffect, useState } from 'react'
 import {
   ChartNoAxesColumnIncreasing,
   CircleUserRound,
-  House,
   ListChecks,
   MessageCircle,
   Repeat2,
@@ -20,7 +19,6 @@ const tabs = [
   { href: '/chat', label: 'Chat', icon: MessageCircle },
   { href: '/dashboard', label: 'Stats', icon: ChartNoAxesColumnIncreasing },
   { href: '/subscriptions', label: 'Subs', icon: Repeat2 },
-  { href: '/fixed-costs', label: 'Fixed', icon: House },
   { href: '/extrato', label: 'List', icon: ListChecks },
   { href: '/settings', label: 'Me', icon: Settings },
 ]
@@ -29,7 +27,6 @@ function getTabLabel(pathname: string): string {
   if (pathname.startsWith('/chat')) return 'Chat'
   if (pathname.startsWith('/dashboard')) return 'Dashboard'
   if (pathname.startsWith('/subscriptions')) return 'Subscriptions'
-  if (pathname.startsWith('/fixed-costs')) return 'Fixed costs'
   if (pathname.startsWith('/extrato')) return 'Statement'
   if (pathname.startsWith('/settings')) return 'Settings'
   return 'Julius'
@@ -87,7 +84,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       </main>
 
       <nav className="safe-bottom border-t border-julius-border bg-julius-card px-1.5 pb-1.5 pt-1.5">
-        <div className="grid grid-cols-6 gap-0.5">
+        <div className="grid grid-cols-5 gap-0.5">
           {tabs.map((tab) => {
             const Icon = tab.icon
             const isActive = pathname.startsWith(tab.href)

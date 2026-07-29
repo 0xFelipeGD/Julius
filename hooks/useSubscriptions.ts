@@ -2,9 +2,14 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
+import {
+  getDefaultRecurringExpenseType,
+  getRecurringExpenseTypes,
+  type RecurringExpenseScope,
+} from '@/lib/recurring'
 import { clampDayToMonth, formatISODateInTimezone, getCurrentDateInTimezone } from '@/lib/utils/timezone'
 import { useUserSettingsStore } from '@/stores/userSettingsStore'
-import type { Category, RecurringExpense, RecurringExpenseType, RecurringPayment } from '@/lib/types'
+import type { Category, RecurringExpense, RecurringPayment } from '@/lib/types'
 
 export interface SubscriptionInput {
   description: string
@@ -80,14 +85,14 @@ function buildProjection(expenses: RecurringExpense[]): SubscriptionProjection {
   }
 }
 
-export function useSubscriptions(expenseType: RecurringExpenseType = 'subscription', monthStart?: string) {
+export function useSubscriptions(expenseScope: RecurringExpenseScope = 'subscription', monthStart?: string) {
   const supabase = createClient()
   const queryClient = useQueryClient()
   const timezone = useUserSettingsStore((state) => state.timezone)
   const effectiveMonth = monthStart ?? getCurrentMonthInTimezone(timezone).monthStart
 
   const query = useQuery<{ expenses: RecurringExpense[]; projection: SubscriptionProjection }>({
-    queryKey: ['recurring-expenses', expenseType, effectiveMonth],
+    queryKey: ['recurring-expenses', expenseScope, effectiveMonth],
     queryFn: async () => {
       await supabase.rpc('ensure_recurring_payments', { target_month: effectiveMonth })
 
@@ -99,7 +104,7 @@ export function useSubscriptions(expenseType: RecurringExpenseType = 'subscripti
           payments:recurring_payments(*)
         `)
         .is('deleted_at', null)
-        .eq('expense_type', expenseType)
+        .in('expense_type', getRecurringExpenseTypes(expenseScope))
         .order('payment_day', { ascending: true })
         .order('description', { ascending: true })
 
@@ -129,7 +134,7 @@ export function useSubscriptions(expenseType: RecurringExpenseType = 'subscripti
         category_id: input.category_id,
         description: input.description.trim(),
         amount: input.amount,
-        expense_type: expenseType,
+        expense_type: getDefaultRecurringExpenseType(expenseScope),
         payment_day: input.payment_day,
         billing_interval_months: input.billing_interval_months,
         billing_anchor_month: input.billing_anchor_month,

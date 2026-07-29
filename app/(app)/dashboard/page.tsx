@@ -175,8 +175,7 @@ export default function DashboardPage() {
   const { categories } = useCategories()
   const activeCategoryIds = selectedCategoryIds.length > 0 ? selectedCategoryIds : undefined
   const forecastMonth = selectedMonth !== null ? getMonthStart(year, selectedMonth) : undefined
-  const subscriptionForecast = useSubscriptions('subscription', forecastMonth)
-  const fixedCostForecast = useSubscriptions('fixed_cost', forecastMonth)
+  const recurringForecast = useSubscriptions('all', forecastMonth)
   const monthlyTrend = useMonthlyTrend(year, activeCategoryIds)
 
   const { data, isLoading } = useStats(
@@ -196,15 +195,12 @@ export default function DashboardPage() {
     const isCurrentMonth = selectedMonth === null || (year === now.getFullYear() && selectedMonth === now.getMonth())
     if (!isCurrentMonth) return []
 
-    return [
-      ...buildDueAlerts(subscriptionForecast.expenses, subscriptionForecast.getDueDate, 'Subscription'),
-      ...buildDueAlerts(fixedCostForecast.expenses, fixedCostForecast.getDueDate, 'Fixed cost'),
-    ].sort((a, b) => {
+    return buildDueAlerts(recurringForecast.expenses, recurringForecast.getDueDate, 'Subscription').sort((a, b) => {
       if (a.dueLabel === 'overdue' && b.dueLabel !== 'overdue') return -1
       if (b.dueLabel === 'overdue' && a.dueLabel !== 'overdue') return 1
       return 0
     })
-  }, [fixedCostForecast.expenses, fixedCostForecast.getDueDate, selectedMonth, subscriptionForecast.expenses, subscriptionForecast.getDueDate, year])
+  }, [recurringForecast.expenses, recurringForecast.getDueDate, selectedMonth, year])
 
   const months = Array.from({ length: 12 }, (_, index) => {
     const name = new Intl.DateTimeFormat('en-GB', { month: 'long' }).format(new Date(2024, index, 1))
@@ -267,11 +263,10 @@ export default function DashboardPage() {
         </div>
         <MonthOutlook
           actualSpend={monthStats.data?.total ?? 0}
-          pendingPlanned={subscriptionForecast.projection.pending + fixedCostForecast.projection.pending}
-          subscriptions={subscriptionForecast.projection}
-          fixedCosts={fixedCostForecast.projection}
+          pendingPlanned={recurringForecast.projection.pending}
+          recurring={recurringForecast.projection}
           dueAlerts={dueAlerts}
-          isLoading={monthStats.isLoading || subscriptionForecast.isLoading || fixedCostForecast.isLoading}
+          isLoading={monthStats.isLoading || recurringForecast.isLoading}
         />
         <div className="px-4 pt-3">
           <div className="flex items-center gap-3">

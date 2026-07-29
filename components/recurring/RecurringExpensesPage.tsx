@@ -7,8 +7,9 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { useCategories } from '@/hooks/useCategories'
 import { useSubscriptions } from '@/hooks/useSubscriptions'
 import { getCategoryDisplay } from '@/lib/categories'
+import type { RecurringExpenseScope } from '@/lib/recurring'
 import { formatCurrency } from '@/lib/utils/currency'
-import type { Category, RecurringExpense, RecurringExpenseType } from '@/lib/types'
+import type { Category, RecurringExpense } from '@/lib/types'
 import type { SubscriptionInput } from '@/hooks/useSubscriptions'
 
 const fallbackSegments = 'oklch(0.865 0.014 305) 0deg 360deg'
@@ -348,7 +349,7 @@ function SubscriptionSheet({
 }
 
 interface RecurringExpensesPageProps {
-  expenseType: RecurringExpenseType
+  expenseScope: RecurringExpenseScope
   copy: RecurringExpensesCopy
 }
 
@@ -360,7 +361,7 @@ interface PendingConfirmation {
   action: () => void
 }
 
-export function RecurringExpensesPage({ expenseType, copy }: RecurringExpensesPageProps) {
+export function RecurringExpensesPage({ expenseScope, copy }: RecurringExpensesPageProps) {
   const { categories } = useCategories()
   const {
     expenses,
@@ -373,7 +374,7 @@ export function RecurringExpensesPage({ expenseType, copy }: RecurringExpensesPa
     unmarkPaid,
     skipPayment,
     getDueDate,
-  } = useSubscriptions(expenseType)
+  } = useSubscriptions(expenseScope)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editingExpense, setEditingExpense] = useState<RecurringExpense | null>(null)
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null)
