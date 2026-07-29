@@ -15,8 +15,7 @@ export interface DueAlert {
 interface MonthOutlookProps {
   actualSpend: number
   pendingPlanned: number
-  subscriptions: SubscriptionProjection
-  fixedCosts: SubscriptionProjection
+  recurring: SubscriptionProjection
   dueAlerts: DueAlert[]
   isLoading: boolean
 }
@@ -58,7 +57,7 @@ function PlannedRow({
   )
 }
 
-export function MonthOutlook({ actualSpend, pendingPlanned, subscriptions, fixedCosts, dueAlerts, isLoading }: MonthOutlookProps) {
+export function MonthOutlook({ actualSpend, pendingPlanned, recurring, dueAlerts, isLoading }: MonthOutlookProps) {
   if (isLoading) {
     return (
       <section className="mx-4 rounded-[22px] bg-julius-card p-4">
@@ -71,8 +70,8 @@ export function MonthOutlook({ actualSpend, pendingPlanned, subscriptions, fixed
     )
   }
 
-  const plannedTotal = subscriptions.total + fixedCosts.total
-  const plannedPaid = subscriptions.paid + fixedCosts.paid
+  const plannedTotal = recurring.total
+  const plannedPaid = recurring.paid
   const recurringPaidPct = pct(plannedPaid, plannedTotal)
   const paidPct = pct(plannedPaid, plannedTotal)
   const pendingPct = pct(pendingPlanned, plannedTotal)
@@ -114,13 +113,10 @@ export function MonthOutlook({ actualSpend, pendingPlanned, subscriptions, fixed
           <p className="text-xs font-medium text-julius-text">{recurringPaidPct}% paid</p>
         </div>
         {plannedTotal > 0 ? (
-          <div className="space-y-3">
-            <PlannedRow label="Subscriptions" projection={subscriptions} color="oklch(0.48 0.145 292)" />
-            <PlannedRow label="Fixed costs" projection={fixedCosts} color="oklch(0.53 0.118 158)" />
-          </div>
+          <PlannedRow label="Subscriptions" projection={recurring} color="oklch(0.48 0.145 292)" />
         ) : (
           <p className="rounded-2xl bg-julius-raised px-3 py-3 text-sm text-julius-muted">
-            No subscriptions or fixed costs planned for this month.
+            No subscriptions planned for this month.
           </p>
         )}
       </div>

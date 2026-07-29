@@ -40,12 +40,11 @@ Avoid oversized hero type inside the app. Use sentence case for labels and headi
 
 The app is mobile-first and PWA-first. The root remains phone-framed on desktop but should look intentional, not like a tiny dark panel. Use safe-area padding for top, bottom, left, and right.
 
-Primary navigation uses six bottom tabs:
+Primary navigation uses five bottom tabs:
 
 - Chat
 - Dashboard
 - Subscriptions
-- Fixed costs
 - Statement
 - Settings
 
@@ -62,9 +61,9 @@ Core components should share consistent vocabulary:
 - Form fields and selects with labels, helper text, and errors.
 - Segmented controls for period/status filtering.
 - Bottom sheets for edit/create flows.
-- List rows for transactions, categories, subscriptions, fixed costs, and settings.
+- List rows for transactions, categories, subscriptions, and settings.
 - Metric tiles for financial summaries.
-- Donut chart summaries for category, projected subscription spend, and projected fixed costs.
+- Donut chart summaries for category and projected recurring spend.
 - Empty states that teach the next action.
 - Skeleton loading states.
 

@@ -5,19 +5,19 @@ import { RecurringExpensesPage } from '@/components/recurring/RecurringExpensesP
 export default function SubscriptionsPage() {
   return (
     <RecurringExpensesPage
-      expenseType="subscription"
+      expenseScope="all"
       copy={{
-        addButton: 'Add subscription',
-        createTitle: 'New subscription',
-        editTitle: 'Edit subscription',
-        createButton: 'Create subscription',
+        addButton: 'Add recurring payment',
+        createTitle: 'New recurring payment',
+        editTitle: 'Edit recurring payment',
+        createButton: 'Create recurring payment',
         listTitle: 'Subscriptions',
-        listSubtitle: 'Monthly services, memberships, and plans.',
-        emptyTitle: 'No subscriptions yet.',
-        emptyDescription: 'Add streaming, software, phone plans, memberships, and other recurring services.',
-        forecastEmpty: 'Add subscriptions to build the month forecast.',
-        namePlaceholder: 'Netflix, gym, phone plan',
-        projectionAriaLabel: 'Projected subscription spend by category',
+        listSubtitle: 'Services, rent, utilities, memberships, and other recurring payments.',
+        emptyTitle: 'No recurring payments yet.',
+        emptyDescription: 'Add subscriptions, rent, utilities, insurance, and other recurring payments.',
+        forecastEmpty: 'Add a recurring payment to build the month forecast.',
+        namePlaceholder: 'Netflix, rent, insurance',
+        projectionAriaLabel: 'Projected recurring spend by category',
       }}
     />
   )

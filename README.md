@@ -6,8 +6,7 @@ Julius is a mobile-first PWA for personal expense tracking in English and EUR. T
 
 - **Chat** — text-only expense capture with confirmation before saving.
 - **Dashboard** — period filters, totals, charting, and category breakdowns.
-- **Subscriptions** — recurring services with due dates, paid status, confirmation, automatic transaction creation, monthly reset, projected monthly total, and a compact donut breakdown.
-- **Fixed costs** — rent, accountant fees, utilities, insurance, and other monthly obligations with the same payment workflow as subscriptions.
+- **Subscriptions** — recurring services and fixed costs in one view, with due dates, paid status, confirmation, automatic transaction creation, monthly reset, projected monthly total, and a compact donut breakdown.
 - **Statement** — searchable, editable transaction history with CSV and PDF export.
 - **Settings** — My Account, timezone, categories per user account, account deletion, and Felipe-only admin user deletion.
 - **PWA install** — generated home-screen icons based on a free stock jar-with-coins image.
@@ -80,7 +79,7 @@ Local migrations for Julius 2.0 add:
 - `user_categories`
 - `recurring_expenses`
 - `recurring_payments`
-- `recurring_expenses.expense_type` to separate subscriptions from fixed costs without duplicating payment logic
+- `recurring_expenses.expense_type` to preserve legacy subscription and fixed-cost classifications behind the unified Subscriptions UI
 - recurring/source/category metadata on `transacoes`
 - monthly expiration on `chat_history`
 - `admin_users`
@@ -120,7 +119,7 @@ app/
     chat/
     dashboard/
     extrato/
-    fixed-costs/
+    fixed-costs/  # Redirects legacy links to subscriptions
     settings/
     subscriptions/
 components/
