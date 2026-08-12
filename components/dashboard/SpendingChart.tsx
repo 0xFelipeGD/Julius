@@ -78,7 +78,6 @@ export function SpendingChart({ data, categories, isLoading }: SpendingChartProp
     dia: formatDayMonth(day.dia),
     ...day.por_categoria,
   }))
-  const tickInterval = data.length > 14 ? Math.ceil(data.length / 8) - 1 : 0
 
   return (
     <div className="mx-4 overflow-hidden rounded-[22px] bg-julius-card p-4 shadow-[0_18px_42px_rgba(56,42,77,0.10)]">
@@ -90,11 +89,11 @@ export function SpendingChart({ data, categories, isLoading }: SpendingChartProp
           <BarChart data={chartData} margin={{ top: 6, right: 4, left: -8, bottom: 0 }} barCategoryGap={2}>
             <XAxis
               dataKey="dia"
-              interval={tickInterval}
+              interval="preserveStartEnd"
               tick={{ fill: 'oklch(0.52 0.026 296)', fontSize: 11 }}
               axisLine={{ stroke: 'oklch(0.865 0.014 305)' }}
               tickLine={false}
-              minTickGap={4}
+              minTickGap={12}
             />
             <YAxis
               tick={{ fill: 'oklch(0.52 0.026 296)', fontSize: 11 }}
