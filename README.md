@@ -111,6 +111,8 @@ Regenerate icon sizes:
 node scripts/generate-icons.js
 ```
 
+On Android, install Julius from Chrome with `Add to home screen` → `Install`. The `Create shortcut` option opens Julius in a regular browser tab and is not the installed PWA experience.
+
 ## Project Structure
 
 ```text

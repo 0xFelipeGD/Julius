@@ -29,12 +29,12 @@ export const enGB: Translations = {
   },
   install: {
     title: 'Install Julius',
-    settingsHint: 'Add Julius to your phone home screen.',
+    settingsHint: 'Install Julius for the full-screen app experience.',
     iosHint: 'Tap Share, then Add to Home Screen.',
     dismiss: 'Dismiss',
-    chromeStep1: 'In Chrome, tap the three-dot menu in the top right.',
-    chromeStep2: 'Select "Add to home screen" or "Install app".',
-    chromeStep3: 'Confirm and Julius will appear on your home screen.',
+    chromeStep1: 'In Chrome, tap the three-dot menu, then "Add to home screen".',
+    chromeStep2: 'Choose "Install". Do not choose "Create shortcut".',
+    chromeStep3: 'Remove any old Julius shortcut, then open the newly installed app icon.',
     understood: 'Got it',
   },
 }
