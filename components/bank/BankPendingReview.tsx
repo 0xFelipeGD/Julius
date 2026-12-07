@@ -4,17 +4,9 @@ import { Check, ChevronDown, ChevronUp, Landmark, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useBankPending, useBankStatus, useResolveBankPending } from '@/hooks/useBankSync'
 import { useCategories } from '@/hooks/useCategories'
+import { defaultGroceryCategory } from '@/lib/bank'
 import { formatCurrency } from '@/lib/utils/currency'
 import type { BankPendingTransaction, Category } from '@/lib/types'
-
-function defaultGroceryCategory(categories: Category[]): Category | undefined {
-  return (
-    categories.find((c) => c.legacy_tag === 'Alimentacao') ??
-    categories.find((c) => c.name.toLowerCase() === 'food') ??
-    categories.find((c) => c.is_fallback) ??
-    categories[0]
-  )
-}
 
 function formatDay(date: string): string {
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(`${date}T12:00:00`))
