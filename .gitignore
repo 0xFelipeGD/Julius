@@ -10,3 +10,6 @@ public/sw.js
 public/workbox-*.js
 public/swe-worker-*.js
 .vercel/
+
+# Supabase CLI local state
+supabase/.temp/

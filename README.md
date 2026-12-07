@@ -9,6 +9,7 @@ Julius is a mobile-first PWA for personal expense tracking in English and EUR. T
 - **Subscriptions** — recurring services and fixed costs in one view, with due dates, paid status, confirmation, automatic transaction creation, monthly reset, projected monthly total, and a compact donut breakdown.
 - **Statement** — searchable, editable transaction history with CSV and PDF export.
 - **Settings** — My Account, timezone, categories per user account, account deletion, and Felipe-only admin user deletion.
+- **Supermarket import (owner-only)** — read-only bunq connection through Enable Banking; supermarket card purchases appear in Chat for confirmation. See ADR 0017.
 - **PWA install** — generated home-screen icons based on a free stock jar-with-coins image.
 
 Removed from the active product: region switching, multiple currencies, multiple assistant personas, receipt photos, and spending limits.
@@ -63,6 +64,10 @@ Set Edge Function secrets in Supabase:
 ```bash
 OPENAI_API_KEY=sk-...
 SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
+# bank-sync (owner-only supermarket import)
+EB_APP_ID=<enable-banking-application-id>
+EB_PRIVATE_KEY=<contents of the application's .pem>
+EB_REDIRECT_URL=https://<app-domain>/settings/bank/callback
 ```
 
 Install and run:
@@ -95,6 +100,7 @@ Deploy after database migration:
 supabase functions deploy julius-chat
 supabase functions deploy delete-account
 supabase functions deploy admin-users
+supabase functions deploy bank-sync
 ```
 
 `admin-users` and `delete-account` require the service-role secret. Admin access is checked server-side through `public.admin_users`.
