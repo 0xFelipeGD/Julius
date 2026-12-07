@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toSupermarketPurchase, type BankTransactionLike } from '@/supabase/functions/bank-sync/filter'
+import { matchExistingTransactions, toSupermarketPurchase, type BankTransactionLike } from '@/supabase/functions/bank-sync/filter'
 
 function tx(overrides: Partial<BankTransactionLike>): BankTransactionLike {
   return {
@@ -55,5 +55,39 @@ describe('toSupermarketPurchase', () => {
     const b = toSupermarketPurchase(tx({ entry_reference: null, transaction_id: null }), OWN)
     expect(a?.external_id).toMatch(/^h_/)
     expect(a?.external_id).toBe(b?.external_id)
+  })
+})
+
+describe('matchExistingTransactions', () => {
+  const purchase = (id: string, date: string, amount: number) => ({ external_id: id, booking_date: date, amount, merchant: 'Lidl' })
+
+  it('matches purchases already logged by hand (same amount, within a day)', () => {
+    const matches = matchExistingTransactions(
+      [purchase('a', '2026-11-30', 12.27), purchase('b', '2026-12-05', 2.58)],
+      [
+        { id: 't1', valor: '12.27', dia: '2026-11-30' },
+        { id: 't2', valor: 2.58, dia: '2026-12-06' },
+      ],
+    )
+    expect(Object.fromEntries(matches)).toEqual({ a: 't1', b: 't2' })
+  })
+
+  it('leaves new purchases unmatched', () => {
+    const matches = matchExistingTransactions(
+      [purchase('a', '2026-11-23', 30.96)],
+      [
+        { id: 't1', valor: 30.95, dia: '2026-11-23' },
+        { id: 't2', valor: 30.96, dia: '2026-11-26' },
+      ],
+    )
+    expect(matches.size).toBe(0)
+  })
+
+  it('uses each manual transaction only once', () => {
+    const matches = matchExistingTransactions(
+      [purchase('a', '2026-11-23', 3.98), purchase('b', '2026-11-23', 3.98)],
+      [{ id: 't1', valor: 3.98, dia: '2026-11-23' }],
+    )
+    expect(matches.size).toBe(1)
   })
 })

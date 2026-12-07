@@ -114,3 +114,43 @@ export function toSupermarketPurchase(
     merchant: label,
   }
 }
+
+export interface ExistingTransactionLike {
+  id: string
+  valor: number | string
+  dia: string
+}
+
+const MATCH_WINDOW_DAYS = 1
+
+function dayDistance(a: string, b: string): number {
+  return Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000
+}
+
+/**
+ * Pairs bank purchases with transactions the user already logged by hand
+ * (same amount, at most one day apart). Each manual transaction is used once.
+ * Returns external_id -> matching transaction id.
+ */
+export function matchExistingTransactions(
+  purchases: SupermarketPurchase[],
+  existing: ExistingTransactionLike[],
+): Map<string, string> {
+  const used = new Set<string>()
+  const matches = new Map<string, string>()
+  for (const purchase of purchases) {
+    let best: ExistingTransactionLike | null = null
+    for (const tx of existing) {
+      if (used.has(tx.id)) continue
+      if (Math.abs(Number(tx.valor) - purchase.amount) >= 0.005) continue
+      const distance = dayDistance(tx.dia, purchase.booking_date)
+      if (distance > MATCH_WINDOW_DAYS) continue
+      if (!best || distance < dayDistance(best.dia, purchase.booking_date)) best = tx
+    }
+    if (best) {
+      used.add(best.id)
+      matches.set(purchase.external_id, best.id)
+    }
+  }
+  return matches
+}

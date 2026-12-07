@@ -13,7 +13,7 @@ import {
   listTransactions,
   startAuthorization,
 } from './enablebanking.ts'
-import { toSupermarketPurchase } from './filter.ts'
+import { matchExistingTransactions, toSupermarketPurchase, type SupermarketPurchase } from './filter.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -23,7 +23,6 @@ const corsHeaders = {
 const ASPSP_NAME = 'bunq'
 const ALLOWED_COUNTRIES = new Set(['DE', 'NL'])
 const CONSENT_DAYS = 89
-const FIRST_SYNC_LOOKBACK_DAYS = 14
 const RESYNC_OVERLAP_DAYS = 5
 
 function json(body: unknown, status = 200) {
@@ -155,6 +154,8 @@ Deno.serve(async (req: Request) => {
           account_uids: session.accounts.map((a) => a.uid),
           own_ibans: session.accounts.map((a) => a.account_id?.iban).filter(Boolean),
           valid_until: session.access?.valid_until ?? null,
+          // Import only purchases from the first connection onwards; a reconnect keeps the original start.
+          import_from: connection.import_from ?? isoDate(new Date()),
           auth_state: null,
           updated_at: new Date().toISOString(),
         })
@@ -169,19 +170,64 @@ Deno.serve(async (req: Request) => {
         return json({ connected: false, expired: true, imported: 0, pending: await pendingCount(admin, user.id) })
       }
 
-      const since = connection.last_synced_at
-        ? daysAgo(RESYNC_OVERLAP_DAYS, new Date(connection.last_synced_at))
-        : daysAgo(FIRST_SYNC_LOOKBACK_DAYS)
-      const dateFrom = isoDate(since)
+      const importFrom: string = connection.import_from ?? isoDate(new Date())
+      const overlapFrom = connection.last_synced_at
+        ? isoDate(daysAgo(RESYNC_OVERLAP_DAYS, new Date(connection.last_synced_at)))
+        : importFrom
+      const dateFrom = overlapFrom > importFrom ? overlapFrom : importFrom
 
-      const rows: Array<Record<string, unknown>> = []
+      const purchases: SupermarketPurchase[] = []
       for (const accountUid of connection.account_uids ?? []) {
         const transactions = await listTransactions(accountUid, dateFrom)
         for (const tx of transactions) {
           const purchase = toSupermarketPurchase(tx, connection.own_ibans ?? [])
-          if (purchase) rows.push({ user_id: user.id, ...purchase })
+          if (purchase && purchase.booking_date >= importFrom) purchases.push(purchase)
         }
       }
+
+      // Skip purchases Julius already knows about.
+      const { data: known, error: knownError } = await admin
+        .from('bank_pending_transactions')
+        .select('external_id')
+        .eq('user_id', user.id)
+        .in('external_id', purchases.length ? purchases.map((p) => p.external_id) : [''])
+      if (knownError) throw knownError
+      const knownIds = new Set((known ?? []).map((row) => row.external_id))
+      const fresh = purchases.filter((p) => !knownIds.has(p.external_id))
+
+      // Purchases the user already logged by hand are stored as resolved, never offered.
+      let alreadyLogged = new Map<string, string>()
+      if (fresh.length > 0) {
+        const dates = fresh.map((p) => p.booking_date).sort()
+        const { data: linked, error: linkedError } = await admin
+          .from('bank_pending_transactions')
+          .select('transaction_id')
+          .eq('user_id', user.id)
+          .not('transaction_id', 'is', null)
+        if (linkedError) throw linkedError
+        const linkedIds = new Set((linked ?? []).map((row) => row.transaction_id))
+        const { data: existing, error: existingError } = await admin
+          .from('transacoes')
+          .select('id, valor, dia')
+          .eq('user_id', user.id)
+          .gte('dia', isoDate(daysAgo(1, new Date(`${dates[0]}T00:00:00Z`))))
+          .lte('dia', isoDate(daysAgo(-1, new Date(`${dates[dates.length - 1]}T00:00:00Z`))))
+        if (existingError) throw existingError
+        alreadyLogged = matchExistingTransactions(fresh, (existing ?? []).filter((tx) => !linkedIds.has(tx.id)))
+      }
+
+      const now = new Date().toISOString()
+      const rows = fresh.map((purchase) => {
+        const transactionId = alreadyLogged.get(purchase.external_id)
+        // Uniform keys: PostgREST bulk inserts need the same columns on every row.
+        return {
+          user_id: user.id,
+          ...purchase,
+          status: transactionId ? 'confirmed' : 'pending',
+          transaction_id: transactionId ?? null,
+          resolved_at: transactionId ? now : null,
+        }
+      })
 
       let imported = 0
       if (rows.length > 0) {
@@ -189,9 +235,9 @@ Deno.serve(async (req: Request) => {
         const { data, error } = await admin
           .from('bank_pending_transactions')
           .upsert(rows, { onConflict: 'user_id,external_id', ignoreDuplicates: true })
-          .select('id')
+          .select('id, status')
         if (error) throw error
-        imported = data?.length ?? 0
+        imported = (data ?? []).filter((row) => row.status === 'pending').length
       }
 
       const { error } = await admin
@@ -200,11 +246,23 @@ Deno.serve(async (req: Request) => {
         .eq('user_id', user.id)
       if (error) throw error
 
+      // No leftovers: once a confirmed or dismissed purchase is older than the next sync
+      // window it can never be fetched again, so its record is deleted.
+      const { error: pruneError } = await admin
+        .from('bank_pending_transactions')
+        .delete()
+        .eq('user_id', user.id)
+        .neq('status', 'pending')
+        .lt('booking_date', isoDate(daysAgo(RESYNC_OVERLAP_DAYS + 1)))
+      if (pruneError) throw pruneError
+
       return json({ connected: true, imported, pending: await pendingCount(admin, user.id) })
     }
 
     if (action === 'disconnect') {
       if (connection?.session_id) await deleteSession(connection.session_id).catch(() => undefined)
+      const { error: pendingError } = await admin.from('bank_pending_transactions').delete().eq('user_id', user.id)
+      if (pendingError) throw pendingError
       const { error } = await admin.from('bank_connections').delete().eq('user_id', user.id)
       if (error) throw error
       return json({ connected: false })
