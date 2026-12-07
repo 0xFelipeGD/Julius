@@ -6,7 +6,7 @@ export type ChatRole = 'user' | 'julius'
 export type MessageTipo = 'texto' | 'confirmacao'
 export type Currency = 'EUR'
 export type Locale = 'en-GB'
-export type TransactionSource = 'manual' | 'chat' | 'recurring' | 'legacy'
+export type TransactionSource = 'manual' | 'chat' | 'recurring' | 'legacy' | 'bank'
 export type RecurringPaymentStatus = 'pending' | 'paid' | 'skipped'
 export type RecurringExpenseType = 'subscription' | 'fixed_cost'
 
@@ -127,4 +127,29 @@ export interface RecurringPayment {
 export interface AdminUser {
   user_id: string
   created_at: string
+}
+
+export type BankPendingStatus = 'pending' | 'confirmed' | 'dismissed'
+
+export interface BankPendingTransaction {
+  id: string
+  user_id: string
+  external_id: string
+  booking_date: string
+  booking_time?: string | null
+  amount: number
+  merchant: string
+  status: BankPendingStatus
+  transaction_id?: string | null
+  created_at: string
+}
+
+export interface BankSyncStatus {
+  available: boolean
+  connected?: boolean
+  expired?: boolean
+  bank?: string | null
+  valid_until?: string | null
+  last_synced_at?: string | null
+  pending?: number
 }

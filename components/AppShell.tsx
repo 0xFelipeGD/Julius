@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
+import { useBankAutoSync, useBankStatus } from '@/hooks/useBankSync'
 import { useUserSettings } from '@/hooks/useUserSettings'
 
 const tabs = [
@@ -52,6 +53,22 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     }
     init()
   }, [loadSettings])
+
+  // Owner-only bank import: pull new supermarket purchases when the app opens or
+  // comes back to the foreground. Nothing runs in the background.
+  const bankStatus = useBankStatus()
+  const { mutate: syncBank } = useBankAutoSync()
+  const bankConnected = Boolean(bankStatus.data?.available && bankStatus.data?.connected)
+
+  useEffect(() => {
+    if (!bankConnected) return
+    syncBank({})
+    function onVisible() {
+      if (document.visibilityState === 'visible') syncBank({})
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [bankConnected, syncBank])
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-julius-bg sm:rounded-[20px]">

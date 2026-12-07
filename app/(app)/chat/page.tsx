@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Bot, Trash2 } from 'lucide-react'
+import { BankPendingReview } from '@/components/bank/BankPendingReview'
 import { ChatBubble } from '@/components/chat/ChatBubble'
 import { ChatInput } from '@/components/chat/ChatInput'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -76,6 +77,7 @@ export default function ChatPage() {
       {chatBackgroundDataUrl && (
         <div className="pointer-events-none absolute inset-0 bg-[oklch(0.965_0.012_305_/_0.78)]" />
       )}
+      <BankPendingReview />
       {messages.length > 0 && (
         <div className="relative z-10 border-b border-julius-border bg-julius-bg/95 px-4 py-2">
           <div className="flex items-center justify-between gap-3">
