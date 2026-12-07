@@ -2,6 +2,7 @@
 
 import { GripVertical, ImagePlus, LogOut, Plus, Shield, Trash2, UserRound, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { BankConnectionSection } from '@/components/bank/BankConnectionSection'
 import { CategoryIcon, CATEGORY_ICON_OPTIONS } from '@/components/CategoryIcon'
 import { InstallJuliusAction } from '@/components/InstallJuliusAction'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -900,6 +901,7 @@ export default function SettingsPage() {
     <div className="space-y-4 px-4 py-4 pb-8">
       <AccountSection />
       <CategoriesSection />
+      <BankConnectionSection />
       <AdminPanel />
     </div>
   )
